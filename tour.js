@@ -2,15 +2,15 @@
 (()=>{
   const tour=$('tour'), card=$('guide'), spot=$('spot');
   const steps=[
-    ['#sample','Chọn bộ rập','Choose a pattern set',
-      'Bạn có thể đổi mẫu ở đây. Đổi mẫu sẽ thay bố trí và xóa lịch sử chỉnh sửa.',
-      'Try another sample here. Switching samples replaces the layout and clears your edit history.'],
+    ['#open','Nhập JSON','Import JSON',
+      'Mở một đề JSON hoặc dán dữ liệu để xem sơ đồ. Khi nhập đề mới, lịch sử chỉnh sửa sẽ được đặt lại.',
+      'Open a JSON file or paste your input to view the layout. Importing a new problem resets your undo history.'],
     ['.dimensions','Đặt khổ vải','Set the fabric size',
       'Nhập chiều dài và chiều rộng theo mm. Khi đổi kích thước, ứng dụng sẽ xếp lại các mảnh.',
       'Enter the length and width in mm. Changing either dimension reruns the layout.'],
-    ['#solve','Xếp tự động','Run auto-layout',
-      'Bấm để xếp lại từ đầu. Bạn có thể hoàn tác. Bước này chưa nộp bài.',
-      'Click to generate a fresh layout. You can undo this step. Your layout stays in draft.'],
+    ['#solve','Xếp lại','Re-layout',
+      'CutForm xếp ngay khi nhận đề. Sau khi di chuyển, xoay hoặc xóa mảnh, bấm Xếp lại để tạo bố trí mới. Có thể hoàn tác.',
+      'CutForm lays out the pieces on import. After moving, rotating or deleting pieces, click Re-layout to start over. You can undo this step.'],
     ['.workspace','Di chuyển và xoay','Move and rotate',
       'Chọn một mảnh đa giác. Kéo nút tròn để xoay tự do hoặc bấm để xoay 90°. Kéo thân mảnh để di chuyển.',
       'Select a polygon. Drag its round handle to rotate freely or click it to turn 90°. Drag the piece itself to move it.'],
@@ -43,7 +43,7 @@
     const w=card.offsetWidth,h=card.offsetHeight;
     const wide=target.classList.contains('workspace');
     // On the canvas, leave the fabric and the rotate control visible.
-    const box=wide?$('cloth').getBoundingClientRect():r;
+    const box=wide?($('emptyState').hidden?$('cloth'):$('emptyState')).getBoundingClientRect():r;
     const left=clamp(box.left-5,5,vw-5),right=clamp(box.right+5,left,vw-5);
     const top=clamp(box.top-5,5,vh-5),bottom=clamp(box.bottom+5,top,vh-5);
     Object.assign(spot.style,{left:left+'px',top:top+'px',width:(right-left)+'px',height:(bottom-top)+'px'});
@@ -86,7 +86,7 @@
   $('prevStep').onclick=()=>step(index-1);
   $('nextStep').onclick=()=>index===steps.length-1?stop():step(index+1);
   document.addEventListener('click',e=>{
-    if(!tour.hidden&&e.target.closest('#status,#submit,#result')) stop(false);
+    if(!tour.hidden&&e.target.closest('#open,#pickInput,#status,#submit,#result')) stop(false);
   },true);
   document.addEventListener('keydown',e=>{
     if(tour.hidden) return;

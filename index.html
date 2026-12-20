@@ -7,7 +7,6 @@
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="style.css">
   <script defer src="i18n.js"></script>
-  <script defer src="samples.js"></script>
   <script defer src="geometry.js"></script>
   <script defer src="solver.js"></script>
   <script defer src="batch.js"></script>
@@ -33,7 +32,7 @@
   <aside>
     <section>
       <h2>Dữ liệu đầu vào <button id="source" title="Xem và sửa JSON đầu vào" aria-label="Sửa JSON đầu vào" class="plain"><i data-icon="code"></i></button></h2>
-      <div class="select"><i data-icon="file"></i><select id="sample" aria-label="Chọn bộ rập"></select><i data-icon="down"></i></div>
+      <button id="inputFile"><i data-icon="file"></i><span id="inputLabel"></span></button>
       <div class="dimensions">
         <label>Chiều dài L<span><input id="length" type="number" min="1" step="1"> mm</span></label>
         <label>Chiều rộng W<span><input id="width" type="number" min="1" step="1"> mm</span></label>
@@ -42,10 +41,11 @@
     </section>
     <section class="library">
       <h2>Mảnh rập <small id="total"></small></h2>
+      <p class="note" id="piecesHint">Nhập đề để xem danh sách mảnh.</p>
       <div id="pieces"></div>
     </section>
     <section class="run">
-      <button id="solve"><i data-icon="play"></i>Xếp tự động</button>
+      <button id="solve" disabled title="Tạo lại bố trí sau khi chỉnh sửa"><i data-icon="redo"></i>Xếp lại</button>
       <button id="batchImport" aria-describedby="batchHint"><i data-icon="upload"></i>Nhập hàng loạt</button>
       <button id="batchExport" aria-describedby="batchHint" disabled><i data-icon="batch"></i>Xuất hàng loạt</button>
       <label class="autoZip"><input type="checkbox" id="autoZip" checked>Tự tải kết quả khi xếp xong</label>
@@ -55,6 +55,12 @@
   </aside>
   <article>
     <div class="workspace">
+      <div id="emptyState">
+        <i data-icon="upload"></i>
+        <h2>Thả tệp JSON vào đây</h2>
+        <p>Một đề để xem sơ đồ, nhiều đề để xử lý hàng loạt.</p>
+        <button class="primary" id="pickInput">Chọn tệp JSON</button>
+      </div>
       <div class="tools">
         <button id="pointer" title="Chọn và di chuyển (V)" aria-label="Chọn" aria-pressed="true"><i data-icon="pointer"></i></button>
         <button id="pan" title="Kéo nền (H)" aria-label="Kéo nền" aria-pressed="false"><i data-icon="pan"></i></button>
@@ -117,6 +123,6 @@
   </div>
 </div>
 <div id="toast" role="status" hidden></div>
-<div id="dropHint" hidden><i data-icon="upload"></i>Thả các tệp JSON để nhập hàng loạt</div>
+<div id="dropHint" hidden><i data-icon="upload"></i>Thả tệp JSON để nhập</div>
 </body>
 </html>

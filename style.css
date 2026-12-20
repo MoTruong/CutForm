@@ -2,15 +2,15 @@
 *{box-sizing:border-box}
 body,h1,h2,p{margin:0}
 body{height:100dvh;display:flex;flex-direction:column}
-button,select,input,textarea{font:inherit;color:inherit}
-button,select{cursor:pointer}
-button,.select,.dimensions span,#edit label{display:flex;align-items:center;gap:8px;background:white;border:1px solid #d7deea;border-radius:8px;padding:0 14px;height:38px;font-weight:550;justify-content:center;white-space:nowrap}
+button,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+button,.dimensions span,#edit label{display:flex;align-items:center;gap:8px;background:white;border:1px solid #d7deea;border-radius:8px;padding:0 14px;height:38px;font-weight:550;justify-content:center;white-space:nowrap}
 button:hover:not(:disabled){background:#eff3fa}
 button:disabled{opacity:.36;cursor:default}
-button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible,#canvas:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+button:focus-visible,input:focus-visible,textarea:focus-visible,#canvas:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
 i{display:inline-flex;flex-shrink:0}
 i svg{width:18px;height:18px}
-header,.brand,.actions,h2,footer,.tools,.zoom,#edit,.gap,.run div{display:flex;align-items:center}
+header,.brand,.actions,h2,footer,.tools,.zoom,#edit,.gap{display:flex;align-items:center}
 header{height:72px;flex:none;padding:0 28px;border-bottom:1px solid var(--line);gap:22px}
 .brand{gap:9px;font-size:24px;letter-spacing:-1.1px;font-weight:750;color:#101b36}
 h1{font-size:15px;line-height:24px;padding-left:22px;border-left:1px solid var(--line);font-weight:500;color:var(--muted)}
@@ -25,10 +25,25 @@ aside{border-right:1px solid var(--line);overflow:auto}
 section{padding:21px 24px;border-bottom:1px solid var(--line)}
 h2{font-size:16px;letter-spacing:-.35px;justify-content:space-between;line-height:28px;gap:6px;margin-bottom:14px}
 h2 button.plain{height:28px;color:var(--muted);margin-right:-6px}
-.select{position:relative;background:var(--paper);height:42px}
-.select i{position:absolute;left:12px;color:var(--blue);pointer-events:none}
-.select i:last-child{left:auto;right:10px;color:var(--ink)}
-select{appearance:none;background:transparent;position:absolute;inset:0;width:100%;border:none;padding:0 32px 0 38px;overflow:hidden;text-overflow:ellipsis;border-radius:inherit;font-size:14px}
+#inputFile{width:100%;justify-content:flex-start;background:var(--paper);height:42px;padding:0 12px;min-width:0}
+#inputFile:hover{background:var(--tint);border-color:#c9d7fc}
+#inputFile i{color:var(--blue)}
+#inputLabel{overflow:hidden;text-overflow:ellipsis;font-weight:500}
+#piecesHint{line-height:1.55}
+.dimensions input:disabled{cursor:default}
+#emptyState{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(430px,90%);padding:34px 16px;display:grid;justify-items:center;text-align:center;background:#ffffffed;border:1.5px dashed #afc1ed;border-radius:16px}
+#emptyState i{border-radius:12px;background:var(--tint);color:var(--blue);padding:12px}
+#emptyState svg{width:24px;height:24px}
+#emptyState h2{margin:14px 0 4px;font-size:19px}
+#emptyState p{font-size:13px;color:var(--muted);line-height:1.5;text-wrap:balance}
+#pickInput{margin-top:20px;padding-inline:22px}
+#status:disabled{opacity:1;color:var(--muted);background:var(--paper)}
+@media(max-height:580px),(max-width:600px){
+  #emptyState{padding:16px}
+  #emptyState h2{margin-top:0;font-size:17px}
+  #emptyState i{display:none}
+  #pickInput{margin-top:12px}
+}
 .dimensions{display:flex;gap:12px;margin:18px 0 14px}
 .dimensions label{flex:1;min-width:0;color:var(--muted);font-size:12px}
 .dimensions span{margin-top:7px;padding:0 10px;font-weight:400;gap:4px}
@@ -47,7 +62,7 @@ input::-webkit-inner-spin-button{appearance:none}
 .thumb{flex:none;width:43px;height:42px;padding:5px;background:#f6f8fb;border:1px solid #ebeff5;border-radius:7px}
 .run{border:0;padding:18px 24px}
 #solve{background:var(--blue);color:white;width:100%;height:44px;border:0;font-size:15px;box-shadow:0 2px 4px #2758ea22}
-#solve:hover{background:#1945ce}
+#solve:hover:enabled{background:#1945ce}
 #solve svg{width:18px;height:18px}
 #batchImport,#batchExport{margin-top:8px;width:100%;color:var(--blue);border-color:#c9d7fc;height:38px}
 #batchImport:hover,#batchExport:hover:enabled{background:var(--tint)}

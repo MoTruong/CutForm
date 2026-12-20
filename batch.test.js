@@ -3,7 +3,7 @@ const assert=require('node:assert/strict');
 const {inflateRawSync,crc32}=require('node:zlib');
 const {run}=require('./batch');
 const G=require('./geometry');
-const samples=require('./samples');
+const samples=require('./tests/fixtures');
 const file=(name,data)=>new File([JSON.stringify(data)],name);
 
 async function unpack(blob){

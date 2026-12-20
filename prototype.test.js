@@ -2,7 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const G = require('./geometry');
 const {solve} = require('./solver');
-const samples = require('./samples');
+const samples = require('./tests/fixtures');
 
 for(const [name,sample] of Object.entries(samples)) {
   test(name+' · xếp, xuất và đọc lại JSON',()=>{

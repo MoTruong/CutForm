@@ -8,10 +8,10 @@ Nút **Thao tác** cạnh **Hướng dẫn** mở 7 bước tương tác. Dùng 
 
 ## Thử một vòng
 
-1. Chọn mẫu áo thun tự tạo, một trong hai tệp huấn luyện hoặc ví dụ R1 và C1. Mỗi lần đổi mẫu hoặc sửa khổ vải sẽ chạy xếp lại và xóa lịch sử chỉnh sửa.
+1. Trang mở với khung trống. Chọn hoặc kéo thả một tệp đề JSON để xếp và hiển thị sơ đồ. Dữ liệu thử nằm riêng trong `input-mau/`. Mỗi lần đổi đề hoặc sửa khổ vải sẽ chạy xếp lại và xóa lịch sử chỉnh sửa.
 2. Dùng **Nhập JSON** để đọc tệp đầu vào hoặc dán JSON. Dùng **Tải đầu vào hiện tại** để lưu cấu hình. Nếu thiếu L hoặc W, giá trị mặc định tương ứng là 6000 hoặc 1500 mm.
 3. Trong chế độ chọn, chọn một mảnh đa giác rồi kéo nút tròn cạnh mảnh để xoay tự do. Bấm một lần để xoay 90° hoặc nhập góc ở thanh chỉnh mảnh. Dùng Ctrl+Z để hoàn tác cả lần kéo. Nút xóa ở thanh chỉnh mảnh xóa cả bộ chứa mảnh đó.
-4. Chọn **Xếp tự động** để tính lại từ đầu. Trong lúc chỉnh sửa, ứng dụng chỉ kiểm tra vi phạm. Bấm **Nộp bài** ở góc dưới phải để tính số bộ hoàn chỉnh, tỷ lệ sử dụng vải và diện tích vải thừa (WA). Bảng kết quả cũng hiển thị thời gian xếp tự động (ms). Bố trí chỉnh thủ công hoặc nạp từ tệp sẽ hiện dấu — ở mục thời gian. Nếu có lỗi, chọn **Xem vi phạm**, sửa rồi nộp lại. Ứng dụng không gửi dữ liệu đến ban tổ chức.
+4. Nút **Xếp lại** bật khi bạn di chuyển, xoay hoặc xóa mảnh. Bấm để xếp lại từ đầu. Bạn có thể hoàn tác bước này. Trong lúc chỉnh sửa, ứng dụng chỉ kiểm tra vi phạm. Bấm **Nộp bài** ở góc dưới phải để tính số bộ hoàn chỉnh, tỷ lệ sử dụng vải và diện tích vải thừa (WA). Bảng kết quả cũng hiển thị thời gian xếp tự động (ms). Bố trí chỉnh thủ công hoặc nạp từ tệp sẽ hiện dấu — ở mục thời gian. Nếu có lỗi, chọn **Xem vi phạm**, sửa rồi nộp lại. Ứng dụng không gửi dữ liệu đến ban tổ chức.
 5. **Xuất JSON** tải `placements.json` khi kiểm tra cục bộ không báo lỗi. Thay đổi chưa lưu sẽ mất khi tải lại trang.
 6. Để xem kết quả do chương trình khác tạo, chọn đúng đầu vào rồi dùng **Nhập JSON** với tệp chứa `placements`. Mã `piece_id` phải trùng với `id` đầu vào, kể cả khi cùng loại có nhiều bản sao.
 
@@ -64,4 +64,4 @@ Báo cáo JSON in ra đầu ra chuẩn, có thể lưu thành `report.json` như
 
 Với Node.js 22, chạy `node prototype.test.js` để kiểm tra hình học và đọc lại dữ liệu đã xuất. Chạy `node batch.test.js` để kiểm tra nội dung ZIP, tên trùng, tệp lỗi và thao tác hủy.
 
-Tham khảo [demo của ban tổ chức](https://it-hackathon-2026.vercel.app/) và đề thi trong thư mục docs. Hai mẫu huấn luyện trong `samples.js` lấy từ [set_000000.json](https://github.com/miqua2308/ITHackathon/blob/main/train/set_000000.json) và [set_000001.json](https://github.com/miqua2308/ITHackathon/blob/main/train/set_000001.json).
+Tham khảo [demo của ban tổ chức](https://it-hackathon-2026.vercel.app/) và đề thi trong thư mục docs. Các bài kiểm thử đọc dữ liệu từ `tests/fixtures.js` và `input-mau/`. Hai mẫu huấn luyện trong `input-mau/` lấy từ [set_000000.json](https://github.com/miqua2308/ITHackathon/blob/main/train/set_000000.json) và [set_000001.json](https://github.com/miqua2308/ITHackathon/blob/main/train/set_000001.json).

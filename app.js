@@ -30,14 +30,13 @@ function icon(key) {
 document.querySelectorAll('[data-icon]').forEach(el=>el.innerHTML=icon(el.dataset.icon));
 const palette=[['#91baff','#315b9c'],['#ae9df4','#634da3'],['#79dac2','#19796c'],['#ff9691','#a14142'],['#ffc377','#ac641e'],['#a3cf81','#477f3c'],['#f5a7cb','#8e4c72']];
 const {tr,label:translate}=I18n;
-const names=()=>tr(['Thân trước','Thân sau','Tay áo','Bo cổ','Túi áo'],['Front','Back','Sleeve','Neckband','Pocket']);
 const piecesText=n=>n+tr(' mảnh',n===1?' piece':' pieces');
 const fmt=(v,n=0)=>v.toLocaleString(tr('vi-VN','en-US'),{maximumFractionDigits:n});
 const escapeText=s=>s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
 let data, job, items=[], issues, duration, limited, selected=-1, filter=-1, moving=false;
 let historyPast=[], historyNext=[], timer, drag, factor=1, dx=0, dy=0, scale=1, frame;
 const canvas=$('canvas');
-let submitted=false;
+let submitted=false, edited=false, inputName;
 function notify(message) {
   $('toast').textContent=message;
   $('toast').hidden=false;
@@ -50,15 +49,26 @@ function shapeMarkup(t,thumbnail=false) {
   return t.r?`<circle ${attr} r="${t.r}"/>`:`<polygon ${attr} points="${t.v.join(' ')}"/>`;
 }
 function library() {
+  const empty=!job;
+  $('emptyState').hidden=$('piecesHint').hidden=!empty;
+  canvas.toggleAttribute('hidden',empty);
+  for(const el of document.querySelectorAll('.tools button,.zoom button,#zoomRange,#source,#save,#length,#width,#submit,#status,#result'))
+    el.disabled=empty;
+  $('inputLabel').textContent=empty?translate('Chọn tệp JSON'):inputName||translate('Bộ rập tùy chỉnh');
+  $('inputFile').title=$('inputLabel').textContent;
+  if(empty){
+    $('status').textContent=translate('Chưa có dữ liệu');
+    $('scale').textContent='100%';
+    return;
+  }
   $('length').value=job.L;
   $('width').value=job.W;
   $('total').textContent=piecesText(job.count)+tr(' / bộ',' / set');
   $('pieces').innerHTML=job.types.map(t=>{
-    const name=data.pieces===Object.values(samples)[0].pieces?t.id+' · '+names()[t.i]:t.id;
     const pad=Math.max(t.w,t.h)*.05;
     return `<button title="${tr('Làm nổi bật','Highlight')} ${escapeText(t.id)}"  aria-pressed="false">
       <svg class="thumb" viewBox="${-t.w/2-pad} ${-t.h/2-pad} ${t.w+2*pad} ${t.h+2*pad}" aria-hidden="true"><g transform="scale(1,-1)">${shapeMarkup(t,true)}</g></svg>
-      <span>${escapeText(name)}</span><small>× ${t.quantity}</small></button>`;
+      <span>${escapeText(t.id)}</span><small>× ${t.quantity}</small></button>`;
   }).join('');
   [...$('pieces').children].forEach((b,i)=>b.onclick=()=>{select(-1);highlight(filter===i?-1:i)});
 }
@@ -83,6 +93,7 @@ function showIssues({errors:messages,bad}) {
   const state=!submitted?tr('Chưa nộp','Draft'):tr('Đã nộp','Submitted');
   $('status').classList.toggle('draft',!errors && !submitted);
   $('status').innerHTML='<i>'+icon(errors?'alert':!submitted?'file':'ok')+'</i>'+(errors?errors+tr(' vi phạm',errors===1?' issue':' issues'):state);
+  $('solve').disabled=!edited;
   $('save').disabled=!!errors;
   $('clear').disabled=!items.length;
   $('undo').disabled=!historyPast.length;
@@ -118,6 +129,7 @@ function position(i) {
   if(i===selected) placeSpin();
 }
 function draw(viewOnly=false) {
+  if(!job) return;
   const width=canvas.clientWidth,height=canvas.clientHeight;
   scale=Math.min(Math.max(1,width-(width<500?70:116))/job.L,Math.max(1,height-176)/job.W)*factor;
   const w=job.L*scale,h=job.W*scale;
@@ -168,10 +180,11 @@ function select(i) {
   $('angle').value=+p.angle.toFixed(9);
   $('angle').disabled=$('rotate').disabled=!!p.type.r;
 }
-function snapshot(){return {items:items.map(p=>({...p})),duration,limited}}
-function remember() {
+function snapshot(){return {items:items.map(p=>({...p})),duration,limited,edited}}
+function remember(manual=true) {
   submitted=false;
   historyPast.push(snapshot());
+  edited=manual;
   if(historyPast.length>40) historyPast.shift();
   historyNext=[];
   duration=null;
@@ -184,20 +197,22 @@ function restore(from,to) {
   if(!from.length) return;
   submitted=false;
   to.push(snapshot());
-  ({items,duration,limited}=from.pop());
+  ({items,duration,limited,edited}=from.pop());
   refresh();
 }
 function run() {
   const start=performance.now();
   ({items,limited}=Solver.solve(job));
   duration=performance.now()-start;
+  edited=false;
   refresh();
   if(limited) notify(tr('Đã dừng ở giới hạn hiển thị 3.000 mảnh.','Stopped at the display limit of 3,000 pieces.'));
   else if(!items.length) notify(tr('Khung vải trống. Hãy kiểm tra kích thước mảnh và khổ vải.','Empty layout. Check the piece and fabric dimensions.'));
 }
-function load(input) {
+function load(input,name) {
   const next=Geometry.prepare(input);
   submitted=false;
+  inputName=name;
   data=input;
   job=next;
   historyPast=[];historyNext=[];
@@ -323,9 +338,11 @@ canvas.onwheel=e=>{
   const rect=canvas.getBoundingClientRect();
   zoom(e.deltaY>0?.83:1.2,e.clientX-rect.left-rect.width/2-14,e.clientY-rect.top-rect.height/2);
 };
-canvas.onfocusin=e=>{if(e.target.hasAttribute('data-index')) select(+e.target.dataset.index)};
+canvas.addEventListener('focusin',e=>{
+  if(e.target.hasAttribute('data-index')) select(+e.target.dataset.index);
+});
 document.addEventListener('keydown',e=>{
-  if($('modal').open||!$('tour').hidden||drag) return;
+  if(!job||$('modal').open||!$('tour').hidden||drag) return;
   if(e.target===$('zoomRange')){
     if(e.key.toLowerCase()==='f') fit();
     return;
@@ -361,7 +378,8 @@ $('undo').onclick=()=>restore(historyPast,historyNext);
 $('redo').onclick=()=>restore(historyNext,historyPast);
 $('clear').onclick=()=>{remember();items=[];limited=false;refresh()};
 $('solve').onclick=()=>{
-  remember();run();fit();
+  if(!job||!edited) return;
+  remember(false);run();fit();
   if(items.length&&!limited) notify(tr('Đã xếp xong. Bấm Nộp bài để xem kết quả.','Layout ready. Click Submit to see the results.'));
 };
 $('rotate').onclick=()=>rotate(items[selected].angle+90);
@@ -390,7 +408,7 @@ function show(title,html) {
 }
 $('close').onclick=()=>modal.close();
 $('submit').onclick=()=>{
-  if(drag) return;
+  if(!job||drag) return;
   $('toast').hidden=true;
   const result=Geometry.check(job,items);
   submitted=true;
@@ -423,15 +441,15 @@ $('submit').onclick=()=>{
   if(!valid) $('reviewErrors').onclick=()=>{modal.close();$('status').click()};
 };
 $('help').onclick=()=>show(tr('Hướng dẫn sử dụng','How to use CutForm'),tr(`
-  <p><b>1. Chọn dữ liệu.</b> Chọn bộ mẫu hoặc nhập tệp JSON. Mỗi lần đổi dữ liệu hoặc khổ vải, ứng dụng sẽ xếp lại và đặt lại lịch sử.</p>
-  <p><b>2. Điều chỉnh.</b> Chọn mảnh, kéo nút tròn để xoay tự do hoặc bấm nút để xoay 90°. Kéo nền để dịch, dùng thanh trượt hoặc con lăn để thu phóng.</p>
+  <p><b>1. Chọn dữ liệu.</b> Chọn hoặc thả một tệp JSON để xem sơ đồ, hoặc dán dữ liệu trong Nhập JSON. Mỗi lần đổi dữ liệu hoặc khổ vải, ứng dụng sẽ xếp lại và đặt lại lịch sử.</p>
+  <p><b>2. Điều chỉnh.</b> Chọn mảnh, kéo nút tròn để xoay tự do hoặc bấm nút để xoay 90°. Kéo nền để dịch, dùng thanh trượt hoặc con lăn để thu phóng. Sau khi chỉnh sửa, bấm Xếp lại để tạo lại bố trí từ đầu.</p>
   <p><b>3. Kiểm tra.</b> Bấm trạng thái dưới khung để xem lỗi. Mảnh có thể chạm mép vải và phải cách mảnh khác ít nhất 1 mm. Chỉ các bộ đủ mảnh và không có lỗi được tính khi nộp.</p>
   <p><b>4. Nộp bài.</b> Bấm Nộp bài để xem số bộ hoàn chỉnh, tỷ lệ sử dụng vải, vải thừa và thời gian xếp. Chỉnh sửa bố trí rồi nộp lại để cập nhật kết quả. Dùng Xuất JSON để tải tọa độ hợp lệ.</p>
   <p><b>Nhập và xuất hàng loạt.</b> Bấm Nhập hàng loạt hoặc thả nhiều đề JSON vào trang. CutForm tự xếp từng đề. ZIP tự tải khi xếp xong. Bấm Xuất hàng loạt để tải lại. Nhóm mới thay thế kết quả nhóm trước.</p>
   <p><b>Phím tắt</b> · Tab để chọn mảnh đầu, [ và ] chuyển mảnh, mũi tên dịch 1 mm, Shift dịch 10 mm, R xoay 90°, Delete xóa cả bộ, Ctrl+Z / Ctrl+Y hoàn tác và làm lại, F vừa khung.</p>
   <p>Thuật toán ngoại tuyến thử xếp theo khung chữ nhật ở 0° và 90°, tối đa 3.000 mảnh. Chưa dùng model và chưa bảo đảm tối ưu. Thời gian chỉ tính bước xếp tự động. Tải lại trang sẽ mất thay đổi.</p>`,`
-  <p><b>1. Choose an input.</b> Pick a sample or import a JSON file. Changing the input or fabric size runs the layout again and clears the undo history.</p>
-  <p><b>2. Adjust the layout.</b> Select a piece and drag the round handle to rotate freely or click it to rotate 90°. Drag the background to pan. Use the slider or scroll wheel to zoom.</p>
+  <p><b>1. Choose an input.</b> Choose or drop a JSON file, or paste the input in Import JSON. Changing the input or fabric size runs the layout again and clears the undo history.</p>
+  <p><b>2. Adjust the layout.</b> Select a piece and drag the round handle to rotate freely or click it to rotate 90°. Drag the background to pan. Use the slider or scroll wheel to zoom. After editing, click Re-layout to start over.</p>
   <p><b>3. Check the layout.</b> Click the status below the canvas to review issues. Pieces may touch the fabric edges and must stay at least 1 mm apart. Only complete, valid sets count when you submit.</p>
   <p><b>4. Submit.</b> Click Submit to see the complete set count, fabric usage, waste area and layout time. Submit again after edits to update the results. Export JSON downloads valid coordinates.</p>
   <p><b>Batch import and export.</b> Click Batch import or drop JSON files on the page. CutForm processes each problem. The ZIP downloads automatically by default. Click Batch export to download again. A new batch replaces previous results.</p>
@@ -456,8 +474,9 @@ function applyInput(text,name,autoExport=false) {
   try {
     const obj=JSON.parse(text.replace(/^\uFEFF/,''));
     if(obj && 'placements' in Object(obj) && !obj.pieces) {
+      if(!job) throw Error(tr('Hãy nhập đề có pieces trước khi nạp bố trí.','Import the problem with pieces before loading its layout.'));
       const next=Geometry.readOutput(job,obj);
-      remember();
+      remember(false);
       items=next;
       limited=false;
       refresh();fit();
@@ -465,11 +484,7 @@ function applyInput(text,name,autoExport=false) {
       notify(tr('Đã nạp bố trí với ','Loaded layout with ')+piecesText(next.length)+'.');
       return;
     }
-    load({L:6000,W:1500,...obj});
-    $('custom')?.remove();
-    const option=new Option(name||translate('Bộ rập tùy chỉnh'),'custom',true,true);
-    if(!name) option.dataset.generic='true';
-    option.id='custom';$('sample').add(option);$('sample').value='custom';
+    load({L:6000,W:1500,...obj},name);
     if(autoExport&&!issues.errors.length)
       download(Geometry.output(items),name.replace(/\.json$/i,'')+'.placements.json');
     modal.close();
@@ -477,7 +492,7 @@ function applyInput(text,name,autoExport=false) {
     $('error').textContent=e instanceof SyntaxError?tr('JSON sai cú pháp. Kiểm tra lại dấu ngoặc và dấu phẩy.','Invalid JSON. Check the brackets and commas.'):e.message;
   }
 }
-function importDialog(editing) {
+function importDialog(editing,droppedFile) {
   const autoExport=!editing&&$('autoZip').checked;
   show(editing?tr('JSON đầu vào','Input JSON'):translate('Nhập JSON'),`${tr(`
     <p>Chọn tệp hoặc dán JSON. Dùng <b>pieces</b> để xếp bộ rập mới, hoặc <b>placements</b> để nạp bố trí cho bộ rập đang mở.</p>
@@ -487,29 +502,43 @@ function importDialog(editing) {
     <input hidden id="file" type="file" multiple accept=".json,application/json">
     <button id="chooseFile">${tr('Chọn tệp JSON','Choose JSON files')}</button><p id="fileName"></p>
     <p class="note">${autoExport?tr('Chọn một đề để tự tải JSON kết quả. Chọn nhiều đề để tự tải ZIP.','Select one problem to download its result as JSON or several to download a ZIP.'):tr('Chọn nhiều đề để xếp cùng lúc.','Select multiple problems to process them together.')}</p>
-    <textarea id="json" spellcheck="false" aria-label="${tr('Dữ liệu JSON','JSON data')}"  placeholder='{"L":6000,"W":1500,"pieces":[...]}'></textarea>
+    <textarea id="json" spellcheck="false" aria-label="${tr('Dữ liệu JSON','JSON data')}" placeholder="${tr('Dán JSON tại đây','Paste JSON here')}"></textarea>
     <p role="alert" id="error"></p><div class="row"><button class="dark" id="apply">${tr('Áp dụng JSON','Apply JSON')}</button><button id="inputSave">${tr('Tải đầu vào hiện tại','Download current input')}</button></div>`);
+  $('inputSave').hidden=!job;
   $('inputSave').onclick=()=>download(data,'input.json');
   if(editing) $('json').value=JSON.stringify(data,null,2);
   $('chooseFile').onclick=()=>$('file').click();
-  $('file').onchange=async e=>{
-    if(e.target.files.length>1) return startBatch([...e.target.files]);
-    const file=e.target.files[0];
-    if(!file) return;
+  let chosen;
+  async function readSingle(file){
+    chosen=file;
     $('fileName').textContent=file.name;
+    $('error').textContent='';
+    $('apply').disabled=true;
     const editor=$('json');
     try{
       const text=await file.text();
-      if(!modal.open||!editor.isConnected||file!==e.target.files[0]) return;
+      if(!modal.open||!editor.isConnected||chosen!==file) return;
       editor.value=text;
       if(autoExport) applyInput(text,file.name,true);
     } catch{
-      if(editor.isConnected) $('error').textContent=tr('Không đọc được tệp.','Could not read the file.');
+      if(editor.isConnected&&chosen===file) $('error').textContent=tr('Không đọc được tệp.','Could not read the file.');
+    } finally {
+      if(editor.isConnected&&chosen===file) $('apply').disabled=false;
     }
+  }
+  $('file').onchange=e=>{
+    const files=[...e.target.files];
+    if(files.length>1) return startBatch(files);
+    if(files.length) readSingle(files[0]);
   };
-  $('apply').onclick=()=>applyInput($('json').value,$('file').files[0]?.name);
+  $('apply').onclick=()=>applyInput($('json').value,chosen?.name);
+  if(droppedFile) readSingle(droppedFile);
 }
 $('open').onclick=()=>importDialog(false);
+$('pickInput').onclick=$('inputFile').onclick=()=>{
+  importDialog(false);
+  $('file').click();
+};
 $('source').onclick=()=>importDialog(true);
 $('result').onclick=()=>{
   validateLayout();
@@ -636,7 +665,7 @@ $('batchFiles').onchange=e=>{
   e.target.value='';
   startBatch(files);
 };
-// Dropping files is an explicit batch action. Never navigate to a dropped file.
+// A single dropped file opens the editor. Multiple files stay in the batch workflow.
 document.addEventListener('dragover',e=>{
   if(!e.dataTransfer.types.includes('Files')) return;
   e.preventDefault();
@@ -648,32 +677,31 @@ document.addEventListener('drop',e=>{
   if(!e.dataTransfer.types.includes('Files')) return;
   e.preventDefault();
   if(!$('tour').hidden||modal.open&&!$('chooseFile')) return;
-  startBatch([...e.dataTransfer.files]);
+  const files=[...e.dataTransfer.files];
+  if(files.length===1) importDialog(false,files[0]);
+  else startBatch(files);
 });
 I18n.bind(document.body);
 I18n.set(I18n.language);
-for(const key of Object.keys(samples)) $('sample').add(new Option(translate(key),key));
 for(const lang of ['vi','en']) $(lang).onclick=()=>{
   if(lang===I18n.language) return;
   I18n.set(lang);
   updateBatchControls();
   $('toast').hidden=true;
-  for(const option of $('sample').options){
-    if(option.value!=='custom') option.text=translate(option.value);
-    else if(option.dataset.generic) option.text=translate('Bộ rập tùy chỉnh');
-  }
   library();
+  if(!job) return;
   draw();
   highlight(filter);
   select(selected);
   validateLayout();
 };
-$('sample').onchange=e=>{
-  if(e.target.value!=='custom'){load(samples[e.target.value]);$('custom')?.remove()}
-};
 for(const id of ['length','width']) $(id).onchange=()=>{
-  try{load({...data,L:+$('length').value,W:+$('width').value})}
-  catch(e){notify(e.message);library()}
+  try{load({...data,L:+$('length').value,W:+$('width').value},inputName)}
+  catch(e){
+    notify(e.message);
+    $('length').value=job.L;
+    $('width').value=job.W;
+  }
 };
-load(Object.values(samples)[0]);
+library();
 new ResizeObserver(()=>draw()).observe(canvas);
