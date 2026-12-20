@@ -74,19 +74,37 @@ const Batch = (() => {
     }
     return {add,finish};
   }
-  function solveText(text) {
+  function parse(text) {
     const input=JSON.parse(text.replace(/^\uFEFF/,''));
     if(!input?.pieces&&input?.placements)
       throw Error(localize('Đây là tệp kết quả. Cần tệp đề có pieces.','Expected a problem with pieces, not a placements file.'));
-    const job=geometry.prepare({L:6000,W:1500,...input});
-    const start=performance.now();
-    const {items,limited}=solver.solve(job);
-    const elapsedMs=performance.now()-start;
+    return geometry.prepare({L:6000,W:1500,...input});
+  }
+  function finish(job,{items,limited,ms}) {
     const {errors}=geometry.validate(job,items);
     if(errors.length) throw Error(errors[0].message);
-    return {job,output:geometry.output(items),limited,elapsedMs};
+    return {job,output:geometry.output(items),limited,elapsedMs:ms};
   }
-  async function run(files,{signal,onProgress=()=>{}}={}) {
+  // Chạy một mạch (Node). opts.timeLimit: giây cho mỗi đề, mặc định Solver.DEFAULTS.timeLimit.
+  function solveText(text,opts={}) {
+    const job=parse(text);
+    return finish(job,solver.solve(job,opts));
+  }
+  // Không chặn giao diện; signal hủy thì dừng bộ giải và báo AbortError.
+  async function solveTextAsync(text,{signal,...opts}={}) {
+    const job=parse(text);
+    const task=solver.start(job,opts);
+    const abort=()=>task.stop();
+    signal?.addEventListener('abort',abort,{once:true});
+    try {
+      const result=await task.promise;
+      signal?.throwIfAborted();
+      return finish(job,result);
+    } finally {
+      signal?.removeEventListener('abort',abort);
+    }
+  }
+  async function run(files,{signal,onProgress=()=>{},timeLimit,onImprove}={}) {
     const zip=archive(), errors=[], warnings=[], results=[];
     for(const [i,file] of files.entries()){
       signal?.throwIfAborted();
@@ -94,7 +112,7 @@ const Batch = (() => {
       try {
         const text=await file.text();
         signal?.throwIfAborted();
-        const {output,limited}=solveText(text);
+        const {output,limited}=await solveTextAsync(text,{signal,timeLimit,onImprove});
         const name=await zip.add(file.name,output);
         results.push([file.name,name]);
         if(limited) warnings.push([name,localize('Đã đạt giới hạn 3.000 mảnh.','Reached the 3,000-piece limit.')]);
@@ -107,6 +125,6 @@ const Batch = (() => {
     signal?.throwIfAborted();
     return {blob:zip.finish(),count:results.length,results,errors,warnings};
   }
-  return {run,solveText};
+  return {run,solveText,solveTextAsync};
 })();
 if(typeof module!=='undefined') module.exports=Batch;

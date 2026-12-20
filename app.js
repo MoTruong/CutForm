@@ -81,7 +81,8 @@ function highlight(i) {
   [...$('layout').children].forEach((node,j)=>node.classList.toggle('dim',i>=0&&items[j].type.i!==i));
 }
 function layoutTime() {
-  return duration==null?'—':fmt(duration,1)+'<small>ms</small>';
+  if(duration==null) return '—';
+  return duration>=1000?fmt(duration/1000,1)+'<small>s</small>':fmt(duration,1)+'<small>ms</small>';
 }
 function validateLayout() {
   showIssues(Geometry.validate(job,items));
@@ -194,21 +195,55 @@ function refresh() {
   draw();highlight(-1);validateLayout();
 }
 function restore(from,to) {
-  if(!from.length) return;
+  if(!from.length||solving) return;
   submitted=false;
   to.push(snapshot());
   ({items,duration,limited,edited}=from.pop());
   refresh();
 }
-function run() {
-  const start=performance.now();
-  ({items,limited}=Solver.solve(job));
-  duration=performance.now()-start;
-  edited=false;
-  refresh();
-  if(limited) notify(tr('Đã dừng ở giới hạn hiển thị 3.000 mảnh.','Stopped at the display limit of 3,000 pieces.'));
-  else if(!items.length) notify(tr('Khung vải trống. Hãy kiểm tra kích thước mảnh và khổ vải.','Empty layout. Check the piece and fabric dimensions.'));
+// Bộ giải chạy từng lát thời gian (Solver.start) để giao diện không treo. Mỗi khi tìm được n lớn hơn
+// (đã qua Geometry.check) thì vẽ ngay; nút Dừng giữ lời giải tốt nhất hiện có.
+let solving=null;
+const timeLimit=()=>Math.min(600,Math.max(1,+$('timeLimit').value||110));
+const busyControls='#solve,#submit,#save,#result,#clear,#undo,#redo,#length,#width,#open,#source,#inputFile,#batchImport,#pickInput,#timeLimit';
+function busy(on) {
+  document.body.classList.toggle('solving',on);
+  $('solving').hidden=!on;
+  for(const el of document.querySelectorAll(busyControls)) el.disabled=on;
+  if(!on){library();validateLayout()}
 }
+function run() {
+  solving?.stop();
+  const limit=timeLimit(), start=performance.now();
+  items=[];limited=false;edited=false;duration=null;
+  select(-1);busy(true);draw();
+  const status=n=>{
+    const t=(performance.now()-start)/1000;
+    $('solvingText').textContent=tr('Đang xếp','Solving')+' · n = '+n+' · '+fmt(t,0)+' / '+limit+' s';
+    $('solvingBar').value=Math.min(1,t/limit);
+  };
+  let best=0;
+  status(0);
+  const tick=setInterval(()=>status(best),250);
+  const task=Solver.start(job,{timeLimit:limit,onImprove(r){
+    best=r.n;items=r.items;limited=r.limited;
+    draw();status(best);
+  }});
+  solving=task;
+  return task.promise.then(r=>{
+    if(solving!==task) return;
+    items=r.items;limited=r.limited;duration=performance.now()-start;
+  }).catch(e=>notify(e.message)).finally(()=>{
+    clearInterval(tick);
+    if(solving!==task) return;
+    solving=null;
+    busy(false);refresh();
+    if(limited) notify(tr('Đã dừng ở giới hạn hiển thị 3.000 mảnh.','Stopped at the display limit of 3,000 pieces.'));
+    else if(!items.length) notify(tr('Khung vải trống. Hãy kiểm tra kích thước mảnh và khổ vải.','Empty layout. Check the piece and fabric dimensions.'));
+    else notify(tr('Đã xếp xong ','Layout ready: ')+new Set(items.map(p=>p.set)).size+tr(' bộ. Bấm Nộp bài để xem kết quả.',' sets. Click Submit to see the results.'));
+  });
+}
+$('stopSolve').onclick=()=>solving?.stop();
 function load(input,name) {
   const next=Geometry.prepare(input);
   submitted=false;
@@ -218,7 +253,7 @@ function load(input,name) {
   historyPast=[];historyNext=[];
   library();
   factor=1;dx=dy=0;
-  run();
+  return run();
 }
 function mode(hand) {
   moving=hand;
@@ -342,7 +377,7 @@ canvas.addEventListener('focusin',e=>{
   if(e.target.hasAttribute('data-index')) select(+e.target.dataset.index);
 });
 document.addEventListener('keydown',e=>{
-  if(!job||$('modal').open||!$('tour').hidden||drag) return;
+  if(!job||solving||$('modal').open||!$('tour').hidden||drag) return;
   if(e.target===$('zoomRange')){
     if(e.key.toLowerCase()==='f') fit();
     return;
@@ -378,9 +413,8 @@ $('undo').onclick=()=>restore(historyPast,historyNext);
 $('redo').onclick=()=>restore(historyNext,historyPast);
 $('clear').onclick=()=>{remember();items=[];limited=false;refresh()};
 $('solve').onclick=()=>{
-  if(!job||!edited) return;
+  if(!job||!edited||solving) return;
   remember(false);run();fit();
-  if(items.length&&!limited) notify(tr('Đã xếp xong. Bấm Nộp bài để xem kết quả.','Layout ready. Click Submit to see the results.'));
 };
 $('rotate').onclick=()=>rotate(items[selected].angle+90);
 $('angle').onchange=e=>rotate(+e.target.value);
@@ -447,14 +481,14 @@ $('help').onclick=()=>show(tr('Hướng dẫn sử dụng','How to use CutForm')
   <p><b>4. Nộp bài.</b> Bấm Nộp bài để xem số bộ hoàn chỉnh, tỷ lệ sử dụng vải, vải thừa và thời gian xếp. Chỉnh sửa bố trí rồi nộp lại để cập nhật kết quả. Dùng Xuất JSON để tải tọa độ hợp lệ.</p>
   <p><b>Nhập và xuất hàng loạt.</b> Bấm Nhập hàng loạt hoặc thả nhiều đề JSON vào trang. CutForm tự xếp từng đề. ZIP tự tải khi xếp xong. Bấm Xuất hàng loạt để tải lại. Nhóm mới thay thế kết quả nhóm trước.</p>
   <p><b>Phím tắt</b> · Tab để chọn mảnh đầu, [ và ] chuyển mảnh, mũi tên dịch 1 mm, Shift dịch 10 mm, R xoay 90°, Delete xóa cả bộ, Ctrl+Z / Ctrl+Y hoàn tác và làm lại, F vừa khung.</p>
-  <p>Thuật toán ngoại tuyến thử xếp theo khung chữ nhật ở 0° và 90°, tối đa 3.000 mảnh. Chưa dùng model và chưa bảo đảm tối ưu. Thời gian chỉ tính bước xếp tự động. Tải lại trang sẽ mất thay đổi.</p>`,`
+  <p>Thuật toán ngoại tuyến xếp theo hình thật bằng No-Fit Polygon, xoay 8 góc, ghép cặp mảnh cùng loại, rồi tìm kiếm cục bộ để thêm bộ cho tới hết thời gian xếp tối đa (mặc định 110 s). Bấm Dừng để giữ kết quả tốt nhất hiện có. Mỗi kết quả trung gian đều đã được kiểm tra. Tối đa 3.000 mảnh, chưa bảo đảm tối ưu. Tải lại trang sẽ mất thay đổi.</p>`,`
   <p><b>1. Choose an input.</b> Choose or drop a JSON file, or paste the input in Import JSON. Changing the input or fabric size runs the layout again and clears the undo history.</p>
   <p><b>2. Adjust the layout.</b> Select a piece and drag the round handle to rotate freely or click it to rotate 90°. Drag the background to pan. Use the slider or scroll wheel to zoom. After editing, click Re-layout to start over.</p>
   <p><b>3. Check the layout.</b> Click the status below the canvas to review issues. Pieces may touch the fabric edges and must stay at least 1 mm apart. Only complete, valid sets count when you submit.</p>
   <p><b>4. Submit.</b> Click Submit to see the complete set count, fabric usage, waste area and layout time. Submit again after edits to update the results. Export JSON downloads valid coordinates.</p>
   <p><b>Batch import and export.</b> Click Batch import or drop JSON files on the page. CutForm processes each problem. The ZIP downloads automatically by default. Click Batch export to download again. A new batch replaces previous results.</p>
   <p><b>Shortcuts</b> · Tab selects the first piece. [ and ] cycle through pieces. Arrow keys move by 1 mm, or 10 mm with Shift. R rotates 90°, Delete removes a set, Ctrl+Z / Ctrl+Y undo and redo, and F fits the fabric to the view.</p>
-  <p>The offline algorithm uses bounding boxes at 0° and 90° for up to 3,000 pieces. It uses no model and may miss better layouts. Timing covers automatic placement only. Reloading discards edits.</p>`));
+  <p>The offline algorithm places true shapes with no-fit polygons, 8 rotations and same-type pairing, then searches locally for extra sets until the max layout time (110 s by default). Click Stop to keep the best layout so far. Every intermediate result is checked. Up to 3,000 pieces, not guaranteed optimal. Reloading discards edits.</p>`));
 $('status').onclick=()=>{
   validateLayout();
   if(!issues.errors.length) return show(tr('Kiểm tra cục bộ','Local check'),tr(
@@ -484,10 +518,12 @@ function applyInput(text,name,autoExport=false) {
       notify(tr('Đã nạp bố trí với ','Loaded layout with ')+piecesText(next.length)+'.');
       return;
     }
-    load({L:6000,W:1500,...obj},name);
-    if(autoExport&&!issues.errors.length)
-      download(Geometry.output(items),name.replace(/\.json$/i,'')+'.placements.json');
+    const done=load({L:6000,W:1500,...obj},name), loaded=job;
     modal.close();
+    if(autoExport) done.then(()=>{
+      if(job===loaded&&!issues.errors.length&&items.length)
+        download(Geometry.output(items),name.replace(/\.json$/i,'')+'.placements.json');
+    });
   } catch(e) {
     $('error').textContent=e instanceof SyntaxError?tr('JSON sai cú pháp. Kiểm tra lại dấu ngoặc và dấu phẩy.','Invalid JSON. Check the brackets and commas.'):e.message;
   }
@@ -582,24 +618,30 @@ function exportBatch(){
   else notify(message);
 }
 async function startBatch(files){
-  if(!files.length||batchController) return;
+  if(!files.length||batchController||solving) return;
   const controller=new AbortController();
   batchController=controller;
   const title=translate('Nhập hàng loạt');
   show(title,`
     <p id="batchInfo" role="status"></p>
     <progress id="batchProgress" aria-label="${title}" max="${files.length}" value="0"></progress>
-    <p class="note">${tr('Đang xếp và kiểm tra từng đề trên máy.','Processing and checking files locally.')}</p>
+    <p class="note">${tr('Đang xếp và kiểm tra từng đề trên máy, tối đa ','Processing and checking files locally, up to ')}${timeLimit()}${tr(' s mỗi đề.',' s per file.')}</p>
     <button id="cancelBatch">${tr('Hủy','Cancel')}</button>`);
   const cancel=()=>controller.abort();
   modal.addEventListener('close',cancel,{once:true});
   $('cancelBatch').onclick=()=>{cancel();modal.close()};
   try{
+    let current='';
     const result=await Batch.run(files,{
       signal:controller.signal,
+      timeLimit:timeLimit(),
       onProgress(i,name){
-        $('batchInfo').textContent=(i+1)+' / '+files.length+' · '+name;
+        current=(i+1)+' / '+files.length+' · '+name;
+        $('batchInfo').textContent=current;
         $('batchProgress').value=i;
+      },
+      onImprove(r){
+        if($('batchInfo')) $('batchInfo').textContent=current+' · n = '+r.n;
       }
     });
     if(!modal.open||controller.signal.aborted) return;

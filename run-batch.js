@@ -103,6 +103,14 @@ async function watchDirectory(input,output,onReport){
 
 async function main(args){
   const watching=args.includes('--watch');
+  // --time <giây>: hạn xếp mỗi đề (mặc định 110 s, chừa ~10 s cho bước kiểm tra và ghi tệp trong giới hạn 120 s)
+  const t=args.indexOf('--time');
+  if(t>=0){
+    const seconds=Number(args[t+1]);
+    if(!(seconds>0)) throw Error('--time cần số giây dương, ví dụ --time 60');
+    require('./solver').DEFAULTS.timeLimit=seconds;
+    args=args.filter((_,i)=>i!==t&&i!==t+1);
+  }
   const [input='input',output='output']=args.filter(arg=>arg!=='--watch');
   if(watching){
     await watchDirectory(input,output,report=>console.log(JSON.stringify(report)));

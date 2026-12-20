@@ -34,6 +34,8 @@ const I18n = (() => {
     'Khe cắt':'Cutting gap',
     'Mảnh rập':'Pieces',
     'Xếp lại':'Re-layout',
+    'Thời gian xếp tối đa':'Max layout time',
+    'Dừng':'Stop',
     'Tạo lại bố trí sau khi chỉnh sửa':'Regenerate the layout after editing',
     'Bộ hoàn chỉnh':'Complete sets',
     'Sử dụng vải':'Fabric usage',

@@ -3,6 +3,8 @@ const assert=require('node:assert/strict');
 const {inflateRawSync,crc32}=require('node:zlib');
 const {run}=require('./batch');
 const G=require('./geometry');
+// Bộ giải mặc định chạy tới 116 s mỗi đề; kiểm thử dùng hạn ngắn.
+require('./solver').DEFAULTS.timeLimit=Number(process.env.CUTFORM_TEST_TIME||1.5);
 const samples=require('./tests/fixtures');
 const file=(name,data)=>new File([JSON.stringify(data)],name);
 
@@ -81,7 +83,7 @@ async function fixture(t){
 
 test('Kiểm thử tự động dùng tên gốc, báo lỗi từng đề, chạy lại sau khi sửa',async t=>{
   const {input,output,dir}=await fixture(t);
-  const run=()=>spawnSync(process.execPath,[path.join(__dirname,'run-batch.js')],{cwd:dir,encoding:'utf8',env:{...process.env,NODE_TEST_CONTEXT:undefined}});
+  const run=()=>spawnSync(process.execPath,[path.join(__dirname,'run-batch.js'),'--time','1.5'],{cwd:dir,encoding:'utf8',env:{...process.env,NODE_TEST_CONTEXT:undefined}});
   await fs.writeFile(path.join(input,'bad.json'),'{');
   await fs.writeFile(path.join(input,'skip.txt'),'ignored');
   const first=run();

@@ -45,9 +45,11 @@ Dùng lệnh dưới đây cho một lần kiểm thử tự động. Dùng thư
 node run-batch.js input output > report.json
 ```
 
+Thêm `--time 60` để đổi hạn xếp mỗi đề (mặc định 110 s, chừa ~10 s cho kiểm tra và ghi tệp trong giới hạn 120 s).
+
 Có thể thay hai đường dẫn hoặc chạy `node run-batch.js` để dùng tên thư mục mặc định. Chương trình chạy ngoại tuyến, xử lý lần lượt, tạo thư mục đầu ra nếu cần và giữ nguyên tên để ghép cặp. Ví dụ, `input/set_000000.json` tương ứng với `output/set_000000.json` chứa `placements`. Dùng hai thư mục khác nhau. Khi chạy lại, kết quả cùng tên được cập nhật. Tệp cũ của các đề bị lỗi hoặc đã bỏ khỏi đầu vào vẫn còn, vì vậy chỉ lấy các tệp liệt kê trong `results` của lần chạy mới nhất hoặc dùng thư mục đầu ra mới cho mỗi lần.
 
-Báo cáo JSON in ra đầu ra chuẩn, có thể lưu thành `report.json` như trên. Mỗi mục trong `results` có tên tệp, số bộ hoàn chỉnh (`sets`), diện tích thừa (`waMm2`), thời gian xếp (`solveMs`) và cờ giới hạn số mảnh (`limited`). Mảng `errors` ghi tên đề và lý do lỗi. Các số liệu dựa trên kiểm tra cục bộ của bản mẫu. Chương trình chưa giới hạn thời gian chạy từng đề hay dùng checker chính thức.
+Báo cáo JSON in ra đầu ra chuẩn, có thể lưu thành `report.json` như trên. Mỗi mục trong `results` có tên tệp, số bộ hoàn chỉnh (`sets`), diện tích thừa (`waMm2`), thời gian xếp (`solveMs`) và cờ giới hạn số mảnh (`limited`). Mảng `errors` ghi tên đề và lý do lỗi. Các số liệu dựa trên kiểm tra cục bộ của bản mẫu. Mỗi đề chạy tối đa `--time` giây. Chương trình chưa dùng checker chính thức.
 
 - Mã thoát `0` khi mọi đề được xử lý và kiểm tra thành công.
 - Mã thoát `1` khi ít nhất một đề lỗi. Các đề còn lại vẫn được xử lý.
@@ -56,7 +58,7 @@ Báo cáo JSON in ra đầu ra chuẩn, có thể lưu thành `report.json` như
 ## Tích hợp thuật toán sau này
 
 - `geometry.js` chuẩn hóa đầu vào qua `Geometry.prepare(data)`. Hệ trục tính bằng mm, gốc dưới trái, y tăng lên trên. Mỗi loại lưu các đỉnh theo thứ tự gốc, đã tịnh tiến về tâm khung bao. Hình tròn dùng bán kính r.
-- `solver.js` hiện thử sáu cách sắp xếp và chia vùng trống theo khung bao, chỉ xoay 0° hoặc 90°, chừa 1,001 mm giữa các khung. Hàm `Solver.solve(job)` trả `{items, limited}`. Mỗi item gồm `{type, set, x, y, angle}` với type lấy từ job.types, set là số nguyên, x và y là vị trí tâm khung bao ban đầu sau khi đặt, angle là độ ngược chiều kim đồng hồ.
+- `solver.js` là bản JavaScript của `bai02_ghep_cap.ipynb`: No-Fit Polygon (Clipper JS trong `vendor/clipper.js`), xoay 8 góc, ghép cặp mảnh cùng loại, pha 1 tìm nhanh n rồi pha 2 tìm kiếm cục bộ, khởi động lại sau 45 s không tiến triển. Mỗi n mới được kiểm tra bằng `Geometry.check` rồi mới lưu. `Solver.solve(job, {timeLimit})` chạy đồng bộ (Node), `Solver.start(job, opts)` chạy theo lát thời gian trên web và trả `{promise, stop()}`. Mặc định 110 s mỗi đề. Mỗi item gồm `{type, set, x, y, angle}` với type lấy từ job.types, set là số nguyên, x và y là vị trí tâm khung bao ban đầu sau khi đặt, angle là độ ngược chiều kim đồng hồ.
 - Nếu model chạy riêng, có thể giữ nguyên giao diện và trao đổi qua hai tệp JSON. Nếu tích hợp trực tiếp, chuyển đầu ra của model qua `Geometry.readOutput(job, result)` để có items, rồi dùng `Geometry.check(job, items)` và `Geometry.output(items)`. Nên chạy thuật toán nặng trong Web Worker và kiểm soát giới hạn 120 giây khi xây dựng bản dự thi.
 - `app.js` điều khiển giao diện. Thời gian hiển thị chỉ đo bước giải tự động. Bản mẫu giới hạn 3.000 mảnh, không chứng minh tối ưu. Khi có lỗi, n và WA tạm tính loại các bộ liên quan. Kết quả chính thức phụ thuộc checker của ban tổ chức.
 

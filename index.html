@@ -8,6 +8,7 @@
   <link rel="stylesheet" href="style.css">
   <script defer src="i18n.js"></script>
   <script defer src="geometry.js"></script>
+  <script defer src="vendor/clipper.js"></script>
   <script defer src="solver.js"></script>
   <script defer src="batch.js"></script>
   <script defer src="app.js"></script>
@@ -45,6 +46,7 @@
       <div id="pieces"></div>
     </section>
     <section class="run">
+      <label class="timeLimit">Thời gian xếp tối đa<span><input id="timeLimit" type="number" min="1" max="600" step="1" value="110"> s</span></label>
       <button id="solve" disabled title="Tạo lại bố trí sau khi chỉnh sửa"><i data-icon="redo"></i>Xếp lại</button>
       <button id="batchImport" aria-describedby="batchHint"><i data-icon="upload"></i>Nhập hàng loạt</button>
       <button id="batchExport" aria-describedby="batchHint" disabled><i data-icon="batch"></i>Xuất hàng loạt</button>
@@ -93,6 +95,11 @@
         <button id="plus" aria-label="Phóng to"><i data-icon="plus"></i></button>
         <output id="scale" for="zoomRange"></output><b></b>
         <button id="fit" aria-label="Vừa khung" title="Vừa khung (F)"><i data-icon="fit"></i></button>
+      </div>
+      <div id="solving" hidden role="status">
+        <span id="solvingText"></span>
+        <progress id="solvingBar" max="1" value="0"></progress>
+        <button id="stopSolve">Dừng</button>
       </div>
       <button id="result" class="inspect"><i data-icon="code"></i>JSON đầu ra</button>
     </div>
