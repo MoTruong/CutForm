@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CutForm · Sơ đồ cắt vải</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="style.css">
+  <script defer src="i18n.js"></script>
+  <script defer src="samples.js"></script>
+  <script defer src="geometry.js"></script>
+  <script defer src="solver.js"></script>
+  <script defer src="app.js"></script>
+  <script defer src="tour.js"></script>
+</head>
+<body>
+<header>
+  <div class="brand"><svg viewBox="0 0 36 36" width="35" aria-hidden="true"><path fill="#2454ec" d="M0 9 17 0h18L18 9v18L0 36Z"/><path fill="#7498ff" d="m21 11 14-7v15l-14 7Z"/><path fill="#183cba" d="m5 36 14-7h16L21 36Z"/></svg>CutForm</div>
+  <h1>Sơ đồ cắt vải</h1>
+  <div class="actions">
+    <div class="languages" role="group" aria-label="Ngôn ngữ">
+      <button id="vi" lang="vi" aria-label="Tiếng Việt" title="Tiếng Việt" aria-pressed="true">VI</button>
+      <button id="en" lang="en" aria-label="English" title="English" aria-pressed="false">EN</button>
+    </div>
+    <button id="help" class="plain" aria-label="Hướng dẫn"><i data-icon="help"></i><span>Hướng dẫn</span></button>
+    <button id="tourStart" class="plain" aria-label="Thao tác" title="Thao tác"><i data-icon="tour"></i><span>Thao tác</span></button>
+    <button id="open" aria-label="Nhập JSON"><i data-icon="upload"></i>Nhập<span>JSON</span></button>
+    <button id="save" class="dark" aria-label="Xuất JSON"><i data-icon="download"></i>Xuất<span>JSON</span></button>
+  </div>
+</header>
+<main>
+  <aside>
+    <section>
+      <h2>Dữ liệu đầu vào <button id="source" title="Xem và sửa JSON đầu vào" aria-label="Sửa JSON đầu vào" class="plain"><i data-icon="code"></i></button></h2>
+      <div class="select"><i data-icon="file"></i><select id="sample" aria-label="Chọn bộ rập"></select><i data-icon="down"></i></div>
+      <div class="dimensions">
+        <label>Chiều dài L<span><input id="length" type="number" min="1" step="1"> mm</span></label>
+        <label>Chiều rộng W<span><input id="width" type="number" min="1" step="1"> mm</span></label>
+      </div>
+      <div class="gap"><i data-icon="gap"></i>Khe cắt <strong>1 mm</strong><i data-icon="lock"></i></div>
+    </section>
+    <section class="library">
+      <h2>Mảnh rập <small id="total"></small></h2>
+      <div id="pieces"></div>
+    </section>
+    <section class="run">
+      <button id="solve"><i data-icon="play"></i>Xếp tự động</button>
+      <div><i data-icon="cpu"></i>Thuật toán cơ bản</div>
+    </section>
+  </aside>
+  <article>
+    <div class="workspace">
+      <div class="tools">
+        <button id="pointer" title="Chọn và di chuyển (V)" aria-label="Chọn" aria-pressed="true"><i data-icon="pointer"></i></button>
+        <button id="pan" title="Kéo nền (H)" aria-label="Kéo nền" aria-pressed="false"><i data-icon="pan"></i></button>
+        <b></b>
+        <button id="undo" title="Hoàn tác (Ctrl+Z)" aria-label="Hoàn tác"><i data-icon="undo"></i></button>
+        <button id="redo" title="Làm lại (Ctrl+Y)" aria-label="Làm lại"><i data-icon="redo"></i></button>
+        <b></b>
+        <button id="labels" title="Hiện mã mảnh" aria-label="Hiện mã mảnh" aria-pressed="true"><i data-icon="tag"></i></button>
+        <button id="grid" title="Hiện lưới" aria-label="Hiện lưới" aria-pressed="true"><i data-icon="grid"></i></button>
+        <b></b>
+        <button id="clear" title="Xóa toàn bộ (có thể hoàn tác)" aria-label="Xóa toàn bộ"><i data-icon="trash"></i></button>
+      </div>
+      <svg xmlns="http://www.w3.org/2000/svg" id="canvas" tabindex="0" aria-label="Khung vải. Dùng phím Tab để chọn mảnh và phím mũi tên để di chuyển.">
+        <g id="world">
+          <rect id="cloth" fill="#fff" stroke="#8592a7"/>
+          <g id="rulers"></g><g id="layout"></g>
+        </g>
+      </svg>
+      <button id="spin" hidden aria-label="Kéo để xoay tự do, bấm để xoay 90°" title="Kéo để xoay tự do, bấm để xoay 90°"><i data-icon="rotate"></i></button>
+      <div id="edit" hidden>
+        <span id="selected"></span>
+        <button id="rotate" title="Xoay 90° (R)" aria-label="Xoay 90 độ"><i data-icon="rotate"></i></button>
+        <label><input id="angle" type="number" step="any" aria-label="Góc xoay">°</label>
+        <button id="remove" title="Xóa cả bộ đã chọn" aria-label="Xóa cả bộ"><i data-icon="trash"></i></button>
+        <button id="deselect" aria-label="Bỏ chọn"><i data-icon="close"></i></button>
+      </div>
+      <div class="zoom">
+        <button id="minus" aria-label="Thu nhỏ"><i data-icon="minus"></i></button>
+        <input id="zoomRange" type="range" min="0" max="500" value="100" aria-label="Mức thu phóng">
+        <button id="plus" aria-label="Phóng to"><i data-icon="plus"></i></button>
+        <output id="scale" for="zoomRange"></output><b></b>
+        <button id="fit" aria-label="Vừa khung" title="Vừa khung (F)"><i data-icon="fit"></i></button>
+      </div>
+      <button id="result" class="inspect"><i data-icon="code"></i>JSON đầu ra</button>
+    </div>
+    <footer>
+      <button id="status"></button>
+      <span id="coords"></span>
+      <button id="submit" class="primary"><i data-icon="send"></i>Nộp bài</button>
+    </footer>
+  </article>
+</main>
+<dialog id="modal" aria-labelledby="heading">
+  <h2><span id="heading"></span><button class="plain" aria-label="Đóng" id="close"><i data-icon="close"></i></button></h2>
+  <div id="body"></div>
+</dialog>
+<div id="tour" hidden>
+  <div id="spot"></div>
+  <div id="guide" role="dialog" aria-labelledby="stepTitle" aria-describedby="stepText">
+    <div aria-live="polite">
+      <strong id="progress"></strong>
+      <h2 id="stepTitle"></h2>
+      <p id="stepText"></p>
+    </div>
+    <div class="stepControls">
+      <button id="stopTour" class="plain">Đóng</button>
+      <button id="prevStep">Quay lại</button>
+      <button id="nextStep" class="primary"></button>
+    </div>
+  </div>
+</div>
+<div id="toast" role="status" hidden></div>
+</body>
+</html>
