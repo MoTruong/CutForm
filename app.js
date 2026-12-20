@@ -14,7 +14,7 @@ const paths = {
   waste:'M3 3h18v18H3ZM3 10l7-7m-7 14L17 3M6 21 21 6M13 21l8-8',
   time:'M21 13a9 9 0 1 1-18 0 9 9 0 1 1 18 0M10 1h4m-2 4V2m7 5 2-2m-9 8 3-4',
   play:'M6 4q0-2 2-1l13 8q1.5 1 0 2L8 21q-2 1-2-1Z',
-  cpu:'M5 5h14v14H5Zm4 4h6v6H9ZM9 2v3m6-3v3m-6 14v3m6-3v3M2 9h3m-3 6h3m14-6h3m-3 6h3',
+  batch:'M8 3h12v14H8ZM4 7v14h12M14 6v8m-3-3 3 3 3-3',
   pointer:'m4 3 16 10-7 1-4 7Z',pan:'M8 12V5a1.6 1.6 0 0 1 3.2 0v6-8a1.6 1.6 0 0 1 3.2 0v8-6a1.6 1.6 0 0 1 3.2 0v7-4a1.6 1.6 0 0 1 3.2 0v7a7 7 0 0 1-7 7h-1q-4 0-6-4l-4-6q0-3 3-2Z',
   undo:'M3 11h12a6 6 0 0 1 0 12H9M8 6l-5 5 5 5',redo:'M21 11H9a6 6 0 0 0 0 12h6M16 6l5 5-5 5',
   tag:'M3 3h9l10 10-9 9L3 12ZM8 8h.1',grid:'M3 3h7v7H3ZM14 3h7v7h-7ZM3 14h7v7H3Zm11 0h7v7h-7Z',
@@ -386,7 +386,7 @@ const modal=$('modal');
 function show(title,html) {
   $('heading').textContent=title;
   $('body').innerHTML=html;
-  modal.showModal();
+  if(!modal.open) modal.showModal();
 }
 $('close').onclick=()=>modal.close();
 $('submit').onclick=()=>{
@@ -427,12 +427,14 @@ $('help').onclick=()=>show(tr('Hướng dẫn sử dụng','How to use CutForm')
   <p><b>2. Điều chỉnh.</b> Chọn mảnh, kéo nút tròn để xoay tự do hoặc bấm nút để xoay 90°. Kéo nền để dịch, dùng thanh trượt hoặc con lăn để thu phóng.</p>
   <p><b>3. Kiểm tra.</b> Bấm trạng thái dưới khung để xem lỗi. Mảnh có thể chạm mép vải và phải cách mảnh khác ít nhất 1 mm. Chỉ các bộ đủ mảnh và không có lỗi được tính khi nộp.</p>
   <p><b>4. Nộp bài.</b> Bấm Nộp bài để xem số bộ hoàn chỉnh, tỷ lệ sử dụng vải, vải thừa và thời gian xếp. Chỉnh sửa bố trí rồi nộp lại để cập nhật kết quả. Dùng Xuất JSON để tải tọa độ hợp lệ.</p>
+  <p><b>Nhập và xuất hàng loạt.</b> Bấm Nhập hàng loạt hoặc thả nhiều đề JSON vào trang. CutForm tự xếp từng đề. ZIP tự tải khi xếp xong. Bấm Xuất hàng loạt để tải lại. Nhóm mới thay thế kết quả nhóm trước.</p>
   <p><b>Phím tắt</b> · Tab để chọn mảnh đầu, [ và ] chuyển mảnh, mũi tên dịch 1 mm, Shift dịch 10 mm, R xoay 90°, Delete xóa cả bộ, Ctrl+Z / Ctrl+Y hoàn tác và làm lại, F vừa khung.</p>
   <p>Thuật toán ngoại tuyến thử xếp theo khung chữ nhật ở 0° và 90°, tối đa 3.000 mảnh. Chưa dùng model và chưa bảo đảm tối ưu. Thời gian chỉ tính bước xếp tự động. Tải lại trang sẽ mất thay đổi.</p>`,`
   <p><b>1. Choose an input.</b> Pick a sample or import a JSON file. Changing the input or fabric size runs the layout again and clears the undo history.</p>
   <p><b>2. Adjust the layout.</b> Select a piece and drag the round handle to rotate freely or click it to rotate 90°. Drag the background to pan. Use the slider or scroll wheel to zoom.</p>
   <p><b>3. Check the layout.</b> Click the status below the canvas to review issues. Pieces may touch the fabric edges and must stay at least 1 mm apart. Only complete, valid sets count when you submit.</p>
   <p><b>4. Submit.</b> Click Submit to see the complete set count, fabric usage, waste area and layout time. Submit again after edits to update the results. Export JSON downloads valid coordinates.</p>
+  <p><b>Batch import and export.</b> Click Batch import or drop JSON files on the page. CutForm processes each problem. The ZIP downloads automatically by default. Click Batch export to download again. A new batch replaces previous results.</p>
   <p><b>Shortcuts</b> · Tab selects the first piece. [ and ] cycle through pieces. Arrow keys move by 1 mm, or 10 mm with Shift. R rotates 90°, Delete removes a set, Ctrl+Z / Ctrl+Y undo and redo, and F fits the fabric to the view.</p>
   <p>The offline algorithm uses bounding boxes at 0° and 90° for up to 3,000 pieces. It uses no model and may miss better layouts. Timing covers automatic placement only. Reloading discards edits.</p>`));
 $('status').onclick=()=>{
@@ -450,9 +452,9 @@ $('status').onclick=()=>{
     $('body').append(button);
   }
 };
-function applyInput(text,name) {
+function applyInput(text,name,autoExport=false) {
   try {
-    const obj=JSON.parse(text);
+    const obj=JSON.parse(text.replace(/^\uFEFF/,''));
     if(obj && 'placements' in Object(obj) && !obj.pieces) {
       const next=Geometry.readOutput(job,obj);
       remember();
@@ -468,29 +470,42 @@ function applyInput(text,name) {
     const option=new Option(name||translate('Bộ rập tùy chỉnh'),'custom',true,true);
     if(!name) option.dataset.generic='true';
     option.id='custom';$('sample').add(option);$('sample').value='custom';
+    if(autoExport&&!issues.errors.length)
+      download(Geometry.output(items),name.replace(/\.json$/i,'')+'.placements.json');
     modal.close();
   } catch(e) {
     $('error').textContent=e instanceof SyntaxError?tr('JSON sai cú pháp. Kiểm tra lại dấu ngoặc và dấu phẩy.','Invalid JSON. Check the brackets and commas.'):e.message;
   }
 }
 function importDialog(editing) {
+  const autoExport=!editing&&$('autoZip').checked;
   show(editing?tr('JSON đầu vào','Input JSON'):translate('Nhập JSON'),`${tr(`
     <p>Chọn tệp hoặc dán JSON. Dùng <b>pieces</b> để xếp bộ rập mới, hoặc <b>placements</b> để nạp bố trí cho bộ rập đang mở.</p>
     <p>Nếu thiếu L hoặc W, ứng dụng dùng khổ mặc định 6.000 × 1.500 mm.</p>`,`
     <p>Choose a file or paste JSON. Use <b>pieces</b> for a new pattern set, or <b>placements</b> for a layout of the current set.</p>
     <p>If L or W is missing, the default fabric size is 6,000 × 1,500 mm.</p>`)}
-    <input hidden id="file" type="file" accept=".json,application/json">
-    <button id="chooseFile">${tr('Chọn tệp JSON','Choose JSON file')}</button><p id="fileName"></p>
+    <input hidden id="file" type="file" multiple accept=".json,application/json">
+    <button id="chooseFile">${tr('Chọn tệp JSON','Choose JSON files')}</button><p id="fileName"></p>
+    <p class="note">${autoExport?tr('Chọn một đề để tự tải JSON kết quả. Chọn nhiều đề để tự tải ZIP.','Select one problem to download its result as JSON or several to download a ZIP.'):tr('Chọn nhiều đề để xếp cùng lúc.','Select multiple problems to process them together.')}</p>
     <textarea id="json" spellcheck="false" aria-label="${tr('Dữ liệu JSON','JSON data')}"  placeholder='{"L":6000,"W":1500,"pieces":[...]}'></textarea>
     <p role="alert" id="error"></p><div class="row"><button class="dark" id="apply">${tr('Áp dụng JSON','Apply JSON')}</button><button id="inputSave">${tr('Tải đầu vào hiện tại','Download current input')}</button></div>`);
   $('inputSave').onclick=()=>download(data,'input.json');
   if(editing) $('json').value=JSON.stringify(data,null,2);
   $('chooseFile').onclick=()=>$('file').click();
   $('file').onchange=async e=>{
+    if(e.target.files.length>1) return startBatch([...e.target.files]);
     const file=e.target.files[0];
     if(!file) return;
     $('fileName').textContent=file.name;
-    try{$('json').value=await file.text()}catch{$('error').textContent=tr('Không đọc được tệp.','Could not read the file.')}
+    const editor=$('json');
+    try{
+      const text=await file.text();
+      if(!modal.open||!editor.isConnected||file!==e.target.files[0]) return;
+      editor.value=text;
+      if(autoExport) applyInput(text,file.name,true);
+    } catch{
+      if(editor.isConnected) $('error').textContent=tr('Không đọc được tệp.','Could not read the file.');
+    }
   };
   $('apply').onclick=()=>applyInput($('json').value,$('file').files[0]?.name);
 }
@@ -511,17 +526,137 @@ $('save').onclick=()=>{
   download(Geometry.output(items),'placements.json');
 };
 function download(content,name){
-  const link=document.createElement('a');
-  link.href=URL.createObjectURL(new Blob([JSON.stringify(content)],{type:'application/json'}));
-  link.download=name;link.click();
-  setTimeout(()=>URL.revokeObjectURL(link.href),2000);
+  downloadBlob(new Blob([JSON.stringify(content)],{type:'application/json'}),name);
 }
+function downloadBlob(blob,name){
+  const link=document.createElement('a');
+  link.href=URL.createObjectURL(blob);
+  link.download=name;link.click();
+  setTimeout(()=>URL.revokeObjectURL(link.href),60000);
+}
+let batchController=null, currentBatch=null;
+const zipName='CutForm-placements.zip';
+function updateBatchControls(){
+  $('batchExport').disabled=!currentBatch?.blob;
+  if(!currentBatch) return;
+  const {count,errors}=currentBatch;
+  const details=document.createElement('button');
+  details.textContent=count+' / '+(count+errors.length)+tr(' đề đã xếp · Chi tiết',' processed · Details');
+  details.onclick=showBatchResult;
+  $('batchHint').replaceChildren(details);
+}
+function exportBatch(){
+  if(!currentBatch?.blob) return;
+  downloadBlob(currentBatch.blob,zipName);
+  const message=tr('Kiểm tra mục Tải xuống của trình duyệt.','Check your browser’s downloads.');
+  if(modal.open&&$('zipStatus')) $('zipStatus').textContent=message;
+  else notify(message);
+}
+async function startBatch(files){
+  if(!files.length||batchController) return;
+  const controller=new AbortController();
+  batchController=controller;
+  const title=translate('Nhập hàng loạt');
+  show(title,`
+    <p id="batchInfo" role="status"></p>
+    <progress id="batchProgress" aria-label="${title}" max="${files.length}" value="0"></progress>
+    <p class="note">${tr('Đang xếp và kiểm tra từng đề trên máy.','Processing and checking files locally.')}</p>
+    <button id="cancelBatch">${tr('Hủy','Cancel')}</button>`);
+  const cancel=()=>controller.abort();
+  modal.addEventListener('close',cancel,{once:true});
+  $('cancelBatch').onclick=()=>{cancel();modal.close()};
+  try{
+    const result=await Batch.run(files,{
+      signal:controller.signal,
+      onProgress(i,name){
+        $('batchInfo').textContent=(i+1)+' / '+files.length+' · '+name;
+        $('batchProgress').value=i;
+      }
+    });
+    if(!modal.open||controller.signal.aborted) return;
+    currentBatch=result;
+    updateBatchControls();
+    showBatchResult();
+    if($('autoZip').checked) exportBatch();
+  } catch(error){
+    if(!controller.signal.aborted&&modal.open) show(title,'<p>'+escapeText(error.message)+'</p>');
+  } finally {
+    modal.removeEventListener('close',cancel);
+    batchController=null;
+  }
+}
+async function saveZipAs(blob,name,button,status){
+  button.disabled=true;
+  try{
+    const file=await window.showSaveFilePicker({
+      suggestedName:name,
+      types:[{description:'ZIP',accept:{'application/zip':['.zip']}}]
+    });
+    status.textContent=tr('Đang lưu…','Saving…');
+    const stream=await file.createWritable();
+    await stream.write(blob);
+    await stream.close();
+    status.textContent=tr('Đã lưu ','Saved ')+file.name;
+  } catch(error){
+    status.textContent=error.name==='AbortError'
+      ?tr('Đã hủy lưu tệp.','Save cancelled.')
+      :tr('Không thể lưu vào vị trí đã chọn. Hãy bấm Xuất hàng loạt.','Could not save to this location. Click Batch export.');
+  } finally {
+    button.disabled=false;
+  }
+}
+function showBatchResult(){
+  const {blob,count,results,errors,warnings}=currentBatch;
+  const list=(title,rows,sep=' · ' )=>rows.length?`<details open><summary>${title} (${rows.length})</summary>
+    <ul>${rows.map(([file,message])=>`<li><b>${escapeText(file)}</b>${sep}${escapeText(message)}</li>`).join('')}</ul></details>`:'';
+  const canSaveAs=blob&&typeof window.showSaveFilePicker==='function';
+  show(tr('Kết quả hàng loạt','Batch results'),`
+    <div class="batchResult">
+      <p role="status">${tr('Đã tạo kết quả cho ','Created layouts for ')}<strong>${count} / ${count+errors.length}</strong>${tr(' đề.',' problems.')}</p>
+      ${list(tr('Tệp bị bỏ qua','Skipped files'),errors)}
+      ${list(tr('Lưu ý','Warnings'),warnings)}
+      ${list(tr('Đầu vào → Đầu ra','Input → Output'),results,' → ')}
+      ${blob?`<strong>${zipName}</strong>
+        <p class="note" role="status" id="zipStatus">${tr('Bạn có thể đóng bảng này và xuất lại trước khi nhập nhóm mới hoặc tải lại trang.','You can close this window and export again until you import another batch or reload the page.')}</p>`
+        :`<p class="note">${tr('Không có kết quả để tạo ZIP.','No results were available for export.')}</p>`}
+      <div class="row">
+        ${blob?`<button class="primary" id="exportZip">${translate('Xuất hàng loạt')}</button>`:''}
+        ${canSaveAs?`<button id="saveZipAs">${tr('Lưu thành…','Save as…')}</button>`:''}
+        <button id="batchDone">${translate('Đóng')}</button>
+      </div>
+    </div>`);
+  $('batchDone').onclick=()=>modal.close();
+  if(blob) $('exportZip').onclick=exportBatch;
+  if(canSaveAs) $('saveZipAs').onclick=e=>saveZipAs(currentBatch.blob,zipName,e.currentTarget,$('zipStatus'));
+}
+$('batchImport').onclick=()=>$('batchFiles').click();
+$('batchExport').onclick=exportBatch;
+$('batchFiles').onchange=e=>{
+  const files=[...e.target.files];
+  e.target.value='';
+  startBatch(files);
+};
+// Dropping files is an explicit batch action. Never navigate to a dropped file.
+document.addEventListener('dragover',e=>{
+  if(!e.dataTransfer.types.includes('Files')) return;
+  e.preventDefault();
+  if(!modal.open&&$('tour').hidden) $('dropHint').hidden=false;
+});
+document.addEventListener('dragleave',e=>{if(!e.relatedTarget) $('dropHint').hidden=true});
+document.addEventListener('drop',e=>{
+  $('dropHint').hidden=true;
+  if(!e.dataTransfer.types.includes('Files')) return;
+  e.preventDefault();
+  if(!$('tour').hidden||modal.open&&!$('chooseFile')) return;
+  startBatch([...e.dataTransfer.files]);
+});
 I18n.bind(document.body);
 I18n.set(I18n.language);
 for(const key of Object.keys(samples)) $('sample').add(new Option(translate(key),key));
 for(const lang of ['vi','en']) $(lang).onclick=()=>{
   if(lang===I18n.language) return;
   I18n.set(lang);
+  updateBatchControls();
   $('toast').hidden=true;
   for(const option of $('sample').options){
     if(option.value!=='custom') option.text=translate(option.value);

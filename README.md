@@ -15,6 +15,44 @@ Nút **Thao tác** cạnh **Hướng dẫn** mở 7 bước tương tác. Dùng 
 5. **Xuất JSON** tải `placements.json` khi kiểm tra cục bộ không báo lỗi. Thay đổi chưa lưu sẽ mất khi tải lại trang.
 6. Để xem kết quả do chương trình khác tạo, chọn đúng đầu vào rồi dùng **Nhập JSON** với tệp chứa `placements`. Mã `piece_id` phải trùng với `id` đầu vào, kể cả khi cùng loại có nhiều bản sao.
 
+## Nhập và xuất hàng loạt trên web
+
+1. Bấm **Nhập hàng loạt**, chọn các đề JSON và bấm **Mở**. Bạn cũng có thể thả tệp vào trang hoặc chọn nhiều tệp trong **Nhập JSON**. **Tự tải kết quả khi xếp xong** được bật mặc định. Với một tệp đề qua **Nhập JSON**, CutForm tự mở sơ đồ và tải JSON kết quả. Nếu muốn xem trước khi áp dụng, bỏ dấu chọn này trước khi nhập.
+2. CutForm xếp từng đề và kiểm tra bố trí trên máy. Bảng kết quả ghép từng đầu vào với đầu ra, liệt kê đề lỗi và cảnh báo nếu bố trí rỗng hoặc đạt giới hạn 3.000 mảnh. Bố trí đang chỉnh trên khung vải được giữ nguyên.
+3. Khi nhập hàng loạt, trình duyệt tự tải `CutForm-placements.zip`. Bạn cũng có thể bấm **Xuất hàng loạt** để tải lại. Mỗi đề hợp lệ có một tệp kết quả, ví dụ `set_000000.placements.json`. Nếu tên trùng, ứng dụng thêm `-2`, `-3` vào tên. Trình duyệt hỗ trợ chọn nơi lưu có thêm nút **Lưu thành…**.
+
+Sau khi đóng bảng kết quả, bấm **Chi tiết** để xem lại hoặc **Xuất hàng loạt** để tải lại. Kết quả nằm trong bộ nhớ đến khi tải lại trang hoặc xử lý xong nhóm mới. Nếu hủy giữa chừng, nhóm cũ vẫn còn. Nếu mọi đề đều lỗi, nút xuất bị vô hiệu hóa.
+
+## Kiểm thử tự động theo thư mục
+
+### Theo dõi liên tục
+
+Dùng Node.js 22, chạy lệnh sau từ thư mục dự án và giữ tiến trình hoạt động.
+
+```sh
+node run-batch.js --watch
+```
+
+Thêm một hoặc nhiều đề JSON trực tiếp vào `input/`. Chương trình tự tạo từng tệp cùng tên trong `output/` khi xếp xong. Khi bạn sửa một đề, chương trình chỉ xử lý lại tệp đã thay đổi. Tệp lỗi được báo trong terminal. Sửa và lưu lại để thử lại. Các kết quả đã có vẫn được giữ nếu đầu vào mới bị lỗi. Chương trình chạy độc lập với giao diện web. Nút **Nộp bài** chỉ hiển thị bảng thống kê.
+
+Dùng `Ctrl+C` để dừng. Khi khởi động lại, chương trình xử lý cả các đề đã có trong thư mục. Có thể chọn thư mục khác với `node run-batch.js --watch thu-muc-de thu-muc-ket-qua`.
+
+### Chạy một lượt và lấy mã thoát
+
+Dùng lệnh dưới đây cho một lần kiểm thử tự động. Dùng thư mục riêng nếu tiến trình theo dõi đang chạy để tránh ghi trùng kết quả.
+
+```sh
+node run-batch.js input output > report.json
+```
+
+Có thể thay hai đường dẫn hoặc chạy `node run-batch.js` để dùng tên thư mục mặc định. Chương trình chạy ngoại tuyến, xử lý lần lượt, tạo thư mục đầu ra nếu cần và giữ nguyên tên để ghép cặp. Ví dụ, `input/set_000000.json` tương ứng với `output/set_000000.json` chứa `placements`. Dùng hai thư mục khác nhau. Khi chạy lại, kết quả cùng tên được cập nhật. Tệp cũ của các đề bị lỗi hoặc đã bỏ khỏi đầu vào vẫn còn, vì vậy chỉ lấy các tệp liệt kê trong `results` của lần chạy mới nhất hoặc dùng thư mục đầu ra mới cho mỗi lần.
+
+Báo cáo JSON in ra đầu ra chuẩn, có thể lưu thành `report.json` như trên. Mỗi mục trong `results` có tên tệp, số bộ hoàn chỉnh (`sets`), diện tích thừa (`waMm2`), thời gian xếp (`solveMs`) và cờ giới hạn số mảnh (`limited`). Mảng `errors` ghi tên đề và lý do lỗi. Các số liệu dựa trên kiểm tra cục bộ của bản mẫu. Chương trình chưa giới hạn thời gian chạy từng đề hay dùng checker chính thức.
+
+- Mã thoát `0` khi mọi đề được xử lý và kiểm tra thành công.
+- Mã thoát `1` khi ít nhất một đề lỗi. Các đề còn lại vẫn được xử lý.
+- Mã thoát `2` khi không thể bắt đầu, chẳng hạn thư mục đầu vào trống. Lỗi này được ghi vào đầu ra lỗi chuẩn.
+
 ## Tích hợp thuật toán sau này
 
 - `geometry.js` chuẩn hóa đầu vào qua `Geometry.prepare(data)`. Hệ trục tính bằng mm, gốc dưới trái, y tăng lên trên. Mỗi loại lưu các đỉnh theo thứ tự gốc, đã tịnh tiến về tâm khung bao. Hình tròn dùng bán kính r.
@@ -24,6 +62,6 @@ Nút **Thao tác** cạnh **Hướng dẫn** mở 7 bước tương tác. Dùng 
 
 ## Kiểm thử và nguồn
 
-Chạy `node prototype.test.js` với Node.js 22 để kiểm tra hình học và xuất rồi đọc lại dữ liệu.
+Với Node.js 22, chạy `node prototype.test.js` để kiểm tra hình học và đọc lại dữ liệu đã xuất. Chạy `node batch.test.js` để kiểm tra nội dung ZIP, tên trùng, tệp lỗi và thao tác hủy.
 
 Tham khảo [demo của ban tổ chức](https://it-hackathon-2026.vercel.app/) và đề thi trong thư mục docs. Hai mẫu huấn luyện trong `samples.js` lấy từ [set_000000.json](https://github.com/miqua2308/ITHackathon/blob/main/train/set_000000.json) và [set_000001.json](https://github.com/miqua2308/ITHackathon/blob/main/train/set_000001.json).

@@ -10,6 +10,7 @@
   <script defer src="samples.js"></script>
   <script defer src="geometry.js"></script>
   <script defer src="solver.js"></script>
+  <script defer src="batch.js"></script>
   <script defer src="app.js"></script>
   <script defer src="tour.js"></script>
 </head>
@@ -45,7 +46,11 @@
     </section>
     <section class="run">
       <button id="solve"><i data-icon="play"></i>Xếp tự động</button>
-      <div><i data-icon="cpu"></i>Thuật toán cơ bản</div>
+      <button id="batchImport" aria-describedby="batchHint"><i data-icon="upload"></i>Nhập hàng loạt</button>
+      <button id="batchExport" aria-describedby="batchHint" disabled><i data-icon="batch"></i>Xuất hàng loạt</button>
+      <label class="autoZip"><input type="checkbox" id="autoZip" checked>Tự tải kết quả khi xếp xong</label>
+      <p id="batchHint" aria-live="polite">Chọn hoặc thả nhiều đề JSON vào trang.</p>
+      <input hidden id="batchFiles" type="file" accept=".json,application/json" multiple>
     </section>
   </aside>
   <article>
@@ -112,5 +117,6 @@
   </div>
 </div>
 <div id="toast" role="status" hidden></div>
+<div id="dropHint" hidden><i data-icon="upload"></i>Thả các tệp JSON để nhập hàng loạt</div>
 </body>
 </html>
